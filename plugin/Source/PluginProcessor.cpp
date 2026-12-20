@@ -141,7 +141,7 @@ void PromptSamplerProcessor::togglePreview()
 void PromptSamplerProcessor::generate (const GenerateRequest& request, std::function<void (bool, juce::String)> done)
 {
     lastPrompt = request.prompt;
-    engine.generateAsync (request, [this, done] (bool ok, juce::String message, juce::Array<GeneratedItem> items)
+    generator.generateAsync (request, [this, done] (bool ok, juce::String message, juce::Array<GeneratedItem> items)
     {
         // Runs on the message thread, and only while this processor is alive.
         for (int i = items.size(); --i >= 0;)

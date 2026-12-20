@@ -2,9 +2,9 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
-#include "EngineClient.h"
+#include "Generator.h"
 
-// An instrument plugin: generates samples through the engine, previews them,
+// An instrument plugin: generates samples with Claude + Stability AI, previews them,
 // and plays the selected sample from MIDI (root note C3 = MIDI 60).
 class PromptSamplerProcessor : public juce::AudioProcessor,
                                public juce::ChangeBroadcaster
@@ -48,7 +48,7 @@ public:
 
     double getHostBpm() const { return hostBpm.load(); }
 
-    EngineClient engine;
+    Generator generator;
     juce::AudioFormatManager formatManager;
     juce::String lastPrompt;
 

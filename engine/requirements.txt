@@ -1,8 +1,0 @@
-anthropic
-fastapi
-uvicorn
-pydantic>=2
-requests
-numpy
-soundfile
-librosa

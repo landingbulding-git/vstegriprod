@@ -5,3 +5,5 @@ __pycache__/
 plugin/build/
 .vs/
 *.wav
+installer/Output/
+keys.dat

@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "KeyStore.h"
 
 namespace colours
 {
@@ -70,7 +71,7 @@ void WaveformView::mouseUp (const juce::MouseEvent&)
 
 //==============================================================================
 PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
-    : AudioProcessorEditor (&p), proc (p), waveform (p.formatManager)
+    : AudioProcessorEditor (&p), proc (p), waveform (p.formatManager), settings (p.generator)
 {
     title.setText ("PromptSampler", juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
@@ -107,22 +108,8 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     playButton.onClick = [this] { proc.togglePreview(); };
     addAndMakeVisible (playButton);
 
-    startEngineButton.onClick = [this]
-    {
-        if (EngineClient::launchEngine())
-            statusLabel.setText ("Starting engine... give it a few seconds.",
-                                 juce::dontSendNotification);
-        else
-            statusLabel.setText ("Could not find the engine. Run scripts\\setup_engine.ps1 on this computer first.",
-                                 juce::dontSendNotification);
-        juce::Component::SafePointer<PromptSamplerEditor> safe (this);
-        juce::Timer::callAfterDelay (8000, [safe]
-        {
-            if (safe != nullptr)
-                safe->checkEngine();
-        });
-    };
-    addChildComponent (startEngineButton);
+    settingsButton.onClick = [this] { showSettings (true); };
+    addAndMakeVisible (settingsButton);
 
     openFolderButton.onClick = [this]
     {
@@ -143,8 +130,11 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
 
     proc.addChangeListener (this);
     refreshFromProcessor();
-    setBusy (proc.engine.isBusy(), proc.engine.isBusy() ? "Generating..." : "");
-    checkEngine();
+    settings.onClose = [this] { showSettings (false); };
+    addChildComponent (settings);
+
+    setBusy (proc.generator.isBusy(), proc.generator.isBusy() ? "Generating..." : "");
+    updateKeyWarning();
 
     setResizable (true, true);
     setResizeLimits (560, 380, 1400, 1000);
@@ -184,7 +174,7 @@ void PromptSamplerEditor::resized()
     options.removeFromLeft (8);
     variationsBox.setBounds (options.removeFromLeft (100));
     options.removeFromLeft (8);
-    startEngineButton.setBounds (options.removeFromRight (110));
+    settingsButton.setBounds (options.removeFromRight (90));
     area.removeFromTop (6);
 
     statusLabel.setBounds (area.removeFromTop (22));
@@ -200,6 +190,8 @@ void PromptSamplerEditor::resized()
     openFolderButton.setBounds (transport.removeFromLeft (110));
     area.removeFromBottom (8);
     waveform.setBounds (area);
+
+    settings.setBounds (getLocalBounds());
 }
 
 void PromptSamplerEditor::startGeneration()
@@ -223,8 +215,7 @@ void PromptSamplerEditor::startGeneration()
         if (safe == nullptr)
             return;
         safe->setBusy (false, message);
-        if (! ok)
-            safe->checkEngine();
+        juce::ignoreUnused (ok);
     });
 }
 
@@ -237,19 +228,29 @@ void PromptSamplerEditor::setBusy (bool b, const juce::String& status)
     statusLabel.setText (status, juce::dontSendNotification);
 }
 
-void PromptSamplerEditor::checkEngine()
+void PromptSamplerEditor::showSettings (bool show)
 {
-    juce::Component::SafePointer<PromptSamplerEditor> safe (this);
-    proc.engine.checkHealthAsync ([safe] (bool running)
+    if (show)
     {
-        if (safe == nullptr)
-            return;
-        safe->startEngineButton.setVisible (! running);
-        if (! running && ! safe->busy)
-            safe->statusLabel.setText ("Engine is not running. Click \"Start engine\".", juce::dontSendNotification);
-        else if (running && safe->statusLabel.getText().startsWith ("Engine is not running"))
-            safe->statusLabel.setText ("Engine ready.", juce::dontSendNotification);
-    });
+        settings.refresh();
+        settings.toFront (true);
+    }
+    settings.setVisible (show);
+    if (! show)
+        updateKeyWarning();
+}
+
+void PromptSamplerEditor::updateKeyWarning()
+{
+    if (busy)
+        return;
+    const auto keys = KeyStore::load();
+    if (keys.stability.isEmpty() || keys.claude.isEmpty())
+        statusLabel.setText (keys.stability.isEmpty() ? "Add your API keys: click Settings."
+                                                      : "No Claude key: prompts are sent to Stability as typed. Click Settings to add one.",
+                             juce::dontSendNotification);
+    else if (statusLabel.getText().containsIgnoreCase ("Settings"))
+        statusLabel.setText ("Ready.", juce::dontSendNotification);
 }
 
 void PromptSamplerEditor::refreshFromProcessor()

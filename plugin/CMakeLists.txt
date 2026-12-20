@@ -29,7 +29,11 @@ juce_add_plugin(PromptSampler
 target_sources(PromptSampler PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/EngineClient.cpp)
+    Source/Generator.cpp
+    Source/CloudApi.cpp
+    Source/AudioTools.cpp
+    Source/KeyStore.cpp
+    Source/SettingsPanel.cpp)
 
 target_compile_definitions(PromptSampler PUBLIC
     JUCE_WEB_BROWSER=0

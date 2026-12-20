@@ -4,17 +4,10 @@ on:
   push:
   workflow_dispatch:
 
-jobs:
-  engine-check:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-      - name: Check engine code compiles
-        run: python -m compileall -q engine/promptsampler_engine
+permissions:
+  contents: write   # to publish the installer as the "latest" release
 
+jobs:
   vst3:
     runs-on: windows-latest
     steps:
@@ -34,13 +27,31 @@ jobs:
             Write-Output "::error title=Compile errors::$msg"
             exit $code
           }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DAppVersion=0.2.${{ github.run_number }}" installer\PromptSampler.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: PromptSampler-Setup
+          path: installer/Output/PromptSampler-Setup.exe
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: PromptSampler-VST3
           path: plugin/build/PromptSampler_artefacts/Release/VST3/
-      - name: Upload Standalone
-        uses: actions/upload-artifact@v4
-        with:
-          name: PromptSampler-Standalone
-          path: plugin/build/PromptSampler_artefacts/Release/Standalone/
+      - name: Publish "latest" release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>$null
+          gh release create latest installer/Output/PromptSampler-Setup.exe `
+            --title "PromptSampler (latest build)" `
+            --notes "Download PromptSampler-Setup.exe, run it, rescan plug-ins in Studio One, then click Settings in the plugin to paste your Claude and Stability AI keys. Windows may warn about an unknown publisher: click More info > Run anyway." `
+            --target $env:GITHUB_SHA

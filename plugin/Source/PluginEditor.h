@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
+#include "SettingsPanel.h"
 
 // Shows the selected sample. Drag it onto a Studio One track to use it like any sample.
 class WaveformView : public juce::Component,
@@ -55,17 +56,19 @@ private:
     void startGeneration();
     void setBusy (bool busy, const juce::String& status);
     void refreshFromProcessor();
-    void checkEngine();
+    void showSettings (bool show);
+    void updateKeyWarning();
 
     PromptSamplerProcessor& proc;
 
     juce::Label title, bpmLabel, statusLabel;
     juce::TextEditor promptBox;
     juce::ComboBox modeBox, barsBox, variationsBox;
-    juce::TextButton generateButton { "Generate" }, playButton { "Play" }, startEngineButton { "Start engine" },
+    juce::TextButton generateButton { "Generate" }, playButton { "Play" }, settingsButton { "Settings" },
                      openFolderButton { "Open folder" };
     WaveformView waveform;
     juce::ListBox historyList { "History", this };
+    SettingsPanel settings;
 
     bool busy = false;
     int dots = 0;
