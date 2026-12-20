@@ -1,0 +1,8 @@
+# torch/torchaudio and stable-audio-tools are installed by scripts/setup_engine.ps1
+anthropic
+fastapi
+uvicorn
+pydantic>=2
+numpy
+soundfile
+librosa

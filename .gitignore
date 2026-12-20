@@ -1,0 +1,7 @@
+engine/.venv/
+engine/.env
+__pycache__/
+*.pyc
+plugin/build/
+.vs/
+*.wav
