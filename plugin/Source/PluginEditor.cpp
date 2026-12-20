@@ -117,7 +117,8 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
         else
             statusLabel.setText ("Could not find the engine. Run scripts\\setup_engine.ps1 on this computer first.",
                                  juce::dontSendNotification);
-        juce::Timer::callAfterDelay (8000, [safe = juce::Component::SafePointer<PromptSamplerEditor> (this)]
+        juce::Component::SafePointer<PromptSamplerEditor> safe (this);
+        juce::Timer::callAfterDelay (8000, [safe]
         {
             if (safe != nullptr)
                 safe->checkEngine();
