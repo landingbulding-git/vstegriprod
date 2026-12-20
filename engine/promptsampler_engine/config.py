@@ -30,12 +30,9 @@ class Settings:
     port: int = int(_env("PS_PORT", "7861"))
     # Claude model that turns the user's words into a generation recipe.
     claude_model: str = _env("PS_CLAUDE_MODEL", "claude-opus-5-5")
-    # Audio models: "fast" is the default, "hq" is the optional high-quality mode.
-    model_fast: str = _env("PS_MODEL_FAST", "stabilityai/stable-audio-open-small")
-    model_hq: str = _env("PS_MODEL_HQ", "stabilityai/stable-audio-open-1.0")
-    hq_steps: int = int(_env("PS_HQ_STEPS", "100"))
-    device: str = _env("PS_DEVICE", "auto")  # auto | cuda | cpu
-    half: str = _env("PS_HALF", "auto")  # auto | 1 | 0
+    # Stability AI cloud audio model.
+    stability_api_key: str = _env("STABILITY_API_KEY", "")
+    stability_model: str = _env("PS_STABILITY_MODEL", "stable-audio-3")
     output_dir: Path = field(
         default_factory=lambda: Path(
             _env("PS_OUTPUT_DIR", str(Path.home() / "Documents" / "PromptSampler"))

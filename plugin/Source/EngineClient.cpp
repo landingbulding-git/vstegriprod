@@ -39,7 +39,6 @@ void EngineClient::generateAsync (const GenerateRequest& request, GenerateCallba
     juce::DynamicObject::Ptr body = new juce::DynamicObject();
     body->setProperty ("prompt", request.prompt);
     body->setProperty ("mode", request.mode);
-    body->setProperty ("quality", request.quality);
     body->setProperty ("variations", request.variations);
     if (request.hostBpm > 0.0)
         body->setProperty ("host_bpm", request.hostBpm);
@@ -55,7 +54,7 @@ void EngineClient::generateAsync (const GenerateRequest& request, GenerateCallba
 
         juce::WebInputStream stream (juce::URL (baseUrl() + "/generate").withPOSTData (json), true);
         stream.withExtraHeaders ("Content-Type: application/json")
-              .withConnectionTimeout (15 * 60 * 1000)   // HQ generation on a small GPU can take minutes
+              .withConnectionTimeout (15 * 60 * 1000)   // cloud generation plus polling; generous for long loops
               .withNumRedirectsToFollow (0);
 
         {

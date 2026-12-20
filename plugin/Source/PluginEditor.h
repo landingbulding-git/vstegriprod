@@ -62,7 +62,6 @@ private:
     juce::Label title, bpmLabel, statusLabel;
     juce::TextEditor promptBox;
     juce::ComboBox modeBox, barsBox, variationsBox;
-    juce::ToggleButton hqToggle { "HQ (slower)" };
     juce::TextButton generateButton { "Generate" }, playButton { "Play" }, startEngineButton { "Start engine" },
                      openFolderButton { "Open folder" };
     WaveformView waveform;

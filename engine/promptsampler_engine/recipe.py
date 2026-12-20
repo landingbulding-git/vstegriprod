@@ -17,8 +17,8 @@ class Recipe(BaseModel):
         description="'loop' for rhythmic/musical material meant to repeat, 'oneshot' for single hits and effects."
     )
     model_prompt: str = Field(
-        description="Prompt for the Stable Audio model: comma-separated tags covering genre, instrument, "
-        "sound character, processing and, for loops, the BPM (e.g. '92 BPM')."
+        description="Prompt for Stable Audio 3.0: a descriptive sentence starting with a TrackType tag, "
+        "naming the source, playing/trigger, character and production; loops include '<n> BPM'."
     )
     bpm: float = Field(description="Tempo for loops; 0 for one-shots.")
     bars: int = Field(description="Loop length in 4/4 bars (1, 2, 4 or 8); 0 for one-shots.")
@@ -26,14 +26,25 @@ class Recipe(BaseModel):
     name: str = Field(description="Short snake_case file name, 2-4 words, no BPM or key.")
 
 
-SYSTEM_PROMPT = """You turn a music producer's description of a sample into a recipe for a \
-text-to-audio model (Stable Audio Open). The result is a short sample: a loop or a one-shot.
+SYSTEM_PROMPT = """You turn a music producer's description of a sample into a recipe for \
+Stability AI's Stable Audio 3.0 text-to-audio model. The result is a sample to use in a DAW: \
+a loop or a one-shot.
 
-How Stable Audio Open likes prompts: short comma-separated descriptive tags, like sample-library \
-metadata. Lead with the sound type and instrument, then character and processing. For loops always \
-include the tempo as "<n> BPM" and the word "loop". Example: "lo-fi hip hop drum loop, dusty boom bap \
-drums, vinyl crackle, warm tape saturation, 92 BPM". Keep it under about 40 words. Never mention \
-vocals or lyrics unless asked.
+How to write model_prompt for Stable Audio 3.0:
+- Start with a tag: "TrackType: Instrument" for a loop of one instrument or a drum/percussion \
+loop, "TrackType: Music" for a loop of several instruments together, "TrackType: SFX" for \
+one-shots, hits, risers, impacts, foley and transitions.
+- Then one or two descriptive sentences. For instruments and loops: genre or style reference, \
+the instruments and how they are played, mood, and production character (e.g. "dusty", "tape \
+saturated", "dry", "wide stereo"). For loops also say it is a seamless loop and include the tempo \
+as "<n> BPM".
+- For one-shots and effects: the source (object, instrument or synth), the action and how long \
+it rings or decays (e.g. "single hit, fast decay"), and the mic/room/processing character. Ask \
+for a single sound, not a sequence.
+- Keep it under about 60 words, instrumental only, no intelligible vocals.
+
+Example: "TrackType: Instrument, a dirty lo-fi hip hop drum loop with dusty boom bap kick and \
+snare, swung hi-hats and heavy vinyl crackle, warm tape saturation, seamless loop, 92 BPM"
 
 Rules:
 - kind: use the plugin's mode if it is "loop" or "oneshot". If it is "auto", decide from the words: \
@@ -43,7 +54,7 @@ snares, stabs, bells, impacts, risers, whooshes and FX are one-shots.
 - bars: use the requested bars if given (non-zero); otherwise 4 for drum loops and 2 for melodic \
 loops. 0 for one-shots.
 - seconds (one-shots only): long enough for the natural tail: about 0.5-1.5 s for drum hits, 2-4 s \
-for bells, plucks and stabs, 4-8 s for risers, impacts and atmospheres. Never more than the \
+for bells, plucks and stabs, 4-10 s for risers, impacts and atmospheres. Never more than the \
 maximum length given.
 - name: a short snake_case file name describing the sound."""
 

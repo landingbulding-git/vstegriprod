@@ -100,8 +100,6 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     variationsBox.setSelectedId (1, juce::dontSendNotification);
     addAndMakeVisible (variationsBox);
 
-    addAndMakeVisible (hqToggle);
-
     generateButton.setColour (juce::TextButton::buttonColourId, colours::accent.darker (0.3f));
     generateButton.onClick = [this] { startGeneration(); };
     addAndMakeVisible (generateButton);
@@ -112,7 +110,7 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     startEngineButton.onClick = [this]
     {
         if (EngineClient::launchEngine())
-            statusLabel.setText ("Starting engine... the first start loads the model and can take a minute.",
+            statusLabel.setText ("Starting engine... give it a few seconds.",
                                  juce::dontSendNotification);
         else
             statusLabel.setText ("Could not find the engine. Run scripts\\setup_engine.ps1 on this computer first.",
@@ -186,7 +184,6 @@ void PromptSamplerEditor::resized()
     options.removeFromLeft (8);
     variationsBox.setBounds (options.removeFromLeft (100));
     options.removeFromLeft (8);
-    hqToggle.setBounds (options.removeFromLeft (120));
     startEngineButton.setBounds (options.removeFromRight (110));
     area.removeFromTop (6);
 
@@ -217,7 +214,6 @@ void PromptSamplerEditor::startGeneration()
     const int barChoices[] = { 0, 1, 2, 4, 8 };
     request.bars = barChoices[juce::jlimit (0, 4, barsBox.getSelectedId() - 1)];
     request.variations = juce::jlimit (1, 4, variationsBox.getSelectedId());
-    request.quality = hqToggle.getToggleState() ? "hq" : "fast";
     request.hostBpm = proc.getHostBpm();
 
     setBusy (true, "Generating");
@@ -282,8 +278,7 @@ void PromptSamplerEditor::timerCallback()
     if (busy)
     {
         dots = (dots + 1) % 4;
-        const bool hq = hqToggle.getToggleState();
-        statusLabel.setText (juce::String (hq ? "Generating (HQ can take a few minutes)" : "Generating")
+        statusLabel.setText (juce::String ("Generating")
                                  + juce::String::repeatedString (".", dots),
                              juce::dontSendNotification);
     }

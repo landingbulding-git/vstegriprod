@@ -18,7 +18,6 @@ struct GenerateRequest
 {
     juce::String prompt;
     juce::String mode = "auto";     // auto | loop | oneshot
-    juce::String quality = "fast";  // fast | hq
     double hostBpm = 0.0;
     int bars = 0;                   // 0 = let the engine decide
     int variations = 1;

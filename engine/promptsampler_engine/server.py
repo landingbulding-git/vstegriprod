@@ -2,23 +2,24 @@
 import json
 import logging
 import random
-import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import postprocess
+from . import postprocess, stability
 from .config import settings
-from .generator import MAX_SECONDS, Generator
 from .recipe import make_recipe
 
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="PromptSampler engine")
-generator = Generator()
+
+# Longest one-shot we ask for; loops are limited by bars instead.
+MAX_ONESHOT_SECONDS = 30.0
 
 
 class GenerateRequest(BaseModel):
@@ -27,61 +28,47 @@ class GenerateRequest(BaseModel):
     host_bpm: float | None = None
     bars: int | None = None
     variations: int = Field(1, ge=1, le=4)
-    quality: Literal["fast", "hq"] = "fast"
-
-
-@app.on_event("startup")
-def _preload() -> None:
-    def load():
-        try:
-            generator.preload("fast")
-        except Exception:
-            log.exception("Could not load the audio model")
-
-    threading.Thread(target=load, daemon=True).start()
+    quality: str | None = None  # ignored; sent by older plugin builds
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "model_loaded": generator.loaded, "device": generator.device,
-            "output_dir": str(settings.output_dir)}
-
-
-def _fit_loop(bpm: float, bars: int, max_seconds: float) -> tuple[int, float]:
-    """Halve the bar count until the loop fits in what the model can generate."""
-    while bars > 1 and bars * 240.0 / bpm > max_seconds:
-        bars //= 2
-    return bars, bars * 240.0 / bpm
+    return {
+        "status": "ok",
+        "stability_key": bool(settings.stability_api_key),
+        "claude_model": settings.claude_model,
+        "output_dir": str(settings.output_dir),
+    }
 
 
 @app.post("/generate")
 def generate(req: GenerateRequest) -> dict:
     started = time.time()
-    max_seconds = MAX_SECONDS[req.quality] - 0.5  # leave room to trim to the first transient
-    recipe, source = make_recipe(req.prompt, req.mode, req.host_bpm, req.bars, max_seconds)
+    recipe, source = make_recipe(req.prompt, req.mode, req.host_bpm, req.bars, MAX_ONESHOT_SECONDS)
     log.info("Recipe (%s): %s", source, recipe.model_dump())
 
     if recipe.kind == "loop":
-        bars, length = _fit_loop(recipe.bpm, recipe.bars, max_seconds)
-        if bars != recipe.bars:
-            log.info("Shortened loop from %d to %d bars to fit the model", recipe.bars, bars)
-        recipe.bars = bars
-        gen_seconds = min(length + 0.5, MAX_SECONDS[req.quality])
+        length = recipe.bars * 240.0 / recipe.bpm  # 4/4 bars
+        request_seconds = length + 0.5               # spare audio to start on the first transient
     else:
-        length = min(recipe.seconds, max_seconds)
-        gen_seconds = min(length + 1.0, MAX_SECONDS[req.quality])
+        length = min(recipe.seconds, MAX_ONESHOT_SECONDS)
+        request_seconds = length + 0.5
+
+    seeds = [random.randint(1, 4_294_967_294) for _ in range(req.variations)]
+    try:
+        with ThreadPoolExecutor(max_workers=req.variations) as pool:
+            results = list(pool.map(
+                lambda s: stability.generate(recipe.model_prompt, request_seconds, s), seeds))
+    except stability.StabilityError as e:
+        log.error("%s", e)
+        raise HTTPException(status_code=502, detail=str(e)) from e
+    except Exception as e:
+        log.exception("Generation failed")
+        raise HTTPException(status_code=500, detail=f"Generation failed: {e}") from e
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     items = []
-    for i in range(req.variations):
-        seed = random.randint(0, 2**31 - 1)
-        try:
-            audio, sr = generator.generate(recipe.model_prompt, gen_seconds, req.quality, seed,
-                                           negative_prompt="vocals, speech, low quality, distorted noise")
-        except Exception as e:
-            log.exception("Generation failed")
-            raise HTTPException(status_code=500, detail=f"Audio generation failed: {e}") from e
-
+    for i, ((audio, sr), seed) in enumerate(zip(results, seeds)):
         note = None
         if recipe.kind == "loop":
             audio = postprocess.finish_loop(audio, sr, length)
@@ -98,7 +85,7 @@ def generate(req: GenerateRequest) -> dict:
                 "kind": recipe.kind, "bpm": recipe.bpm, "bars": recipe.bars, "note": note, "seed": seed}
         items.append(item)
         _append_history({**item, "prompt": req.prompt, "model_prompt": recipe.model_prompt,
-                         "quality": req.quality, "recipe_source": source})
+                         "recipe_source": source})
         log.info("Saved %s", path)
 
     return {"recipe": recipe.model_dump(), "recipe_source": source, "items": items,
