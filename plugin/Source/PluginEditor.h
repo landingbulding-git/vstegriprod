@@ -63,7 +63,7 @@ private:
 
     juce::Label title, bpmLabel, statusLabel;
     juce::TextEditor promptBox;
-    juce::ComboBox modeBox, barsBox, variationsBox;
+    juce::ComboBox modeBox, barsBox, variationsBox, packBox;
     juce::TextButton generateButton { "Generate" }, playButton { "Play" }, settingsButton { "Settings" },
                      openFolderButton { "Open folder" };
     WaveformView waveform;

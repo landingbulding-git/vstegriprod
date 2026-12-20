@@ -101,6 +101,13 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     variationsBox.setSelectedId (1, juce::dontSendNotification);
     addAndMakeVisible (variationsBox);
 
+    packBox.addItem ("Pack: 1", 1);
+    packBox.addItem ("Pack: 4", 4);
+    packBox.addItem ("Pack: 8", 8);
+    packBox.setSelectedId (1, juce::dontSendNotification);
+    packBox.setTooltip ("Cut one paid generation into 4 or 8 loops (Loop mode) or one-shots (kit), billed as one generation.");
+    addAndMakeVisible (packBox);
+
     generateButton.setColour (juce::TextButton::buttonColourId, colours::accent.darker (0.3f));
     generateButton.onClick = [this] { startGeneration(); };
     addAndMakeVisible (generateButton);
@@ -137,7 +144,7 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     updateKeyWarning();
 
     setResizable (true, true);
-    setResizeLimits (560, 380, 1400, 1000);
+    setResizeLimits (600, 380, 1400, 1000);
     setSize (760, 480);
     startTimer (500);
 }
@@ -174,6 +181,8 @@ void PromptSamplerEditor::resized()
     options.removeFromLeft (8);
     variationsBox.setBounds (options.removeFromLeft (100));
     options.removeFromLeft (8);
+    packBox.setBounds (options.removeFromLeft (90));
+    options.removeFromLeft (8);
     settingsButton.setBounds (options.removeFromRight (90));
     area.removeFromTop (6);
 
@@ -206,6 +215,7 @@ void PromptSamplerEditor::startGeneration()
     const int barChoices[] = { 0, 1, 2, 4, 8 };
     request.bars = barChoices[juce::jlimit (0, 4, barsBox.getSelectedId() - 1)];
     request.variations = juce::jlimit (1, 4, variationsBox.getSelectedId());
+    request.pack = juce::jlimit (1, 8, packBox.getSelectedId());
     request.hostBpm = proc.getHostBpm();
 
     setBusy (true, "Generating");

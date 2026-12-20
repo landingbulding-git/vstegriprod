@@ -21,6 +21,7 @@ struct GenerateRequest
     double hostBpm = 0.0;
     int bars = 0;                   // 0 = let Claude decide
     int variations = 1;
+    int pack = 1;                   // >1: one paid generation is cut into this many loops or one-shots
 };
 
 // Runs the whole pipeline (Claude recipe -> Stability audio -> clean-up -> WAV) on background
