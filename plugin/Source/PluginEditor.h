@@ -58,6 +58,8 @@ private:
     void refreshFromProcessor();
     void showSettings (bool show);
     void updateKeyWarning();
+    void showUpdateMenu();
+    void startUpdate (bool closeHostNow);
 
     PromptSamplerProcessor& proc;
 
@@ -65,11 +67,12 @@ private:
     juce::TextEditor promptBox;
     juce::ComboBox modeBox, barsBox, variationsBox, packBox;
     juce::TextButton generateButton { "Generate" }, playButton { "Play" }, settingsButton { "Settings" },
-                     openFolderButton { "Open folder" };
+                     openFolderButton { "Open folder" }, updateButton { "Update" };
     WaveformView waveform;
     juce::ListBox historyList { "History", this };
     SettingsPanel settings;
 
+    juce::String updateVersion;
     bool busy = false;
     int dots = 0;
 

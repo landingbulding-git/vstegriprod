@@ -126,6 +126,10 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
     };
     addAndMakeVisible (openFolderButton);
 
+    updateButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2e7d32));
+    updateButton.onClick = [this] { showUpdateMenu(); };
+    addChildComponent (updateButton);
+
     statusLabel.setColour (juce::Label::textColourId, colours::dim);
     addAndMakeVisible (statusLabel);
 
@@ -142,6 +146,18 @@ PromptSamplerEditor::PromptSamplerEditor (PromptSamplerProcessor& p)
 
     setBusy (proc.generator.isBusy(), proc.generator.isBusy() ? "Generating..." : "");
     updateKeyWarning();
+
+    // Look for a newer signed release (at most every 6 hours, shared by all instances).
+    juce::Component::SafePointer<PromptSamplerEditor> safeThis (this);
+    proc.updater.checkAsync ([safeThis] (Updater::Info info)
+    {
+        if (safeThis == nullptr || ! info.available)
+            return;
+        safeThis->updateVersion = info.version;
+        safeThis->updateButton.setButtonText (Updater::isScheduled() ? "Update ready" : "Update to " + info.version);
+        safeThis->updateButton.setVisible (true);
+        safeThis->resized();
+    });
 
     setResizable (true, true);
     setResizeLimits (600, 380, 1400, 1000);
@@ -165,6 +181,11 @@ void PromptSamplerEditor::resized()
 
     auto top = area.removeFromTop (28);
     bpmLabel.setBounds (top.removeFromRight (160));
+    if (updateButton.isVisible())
+    {
+        top.removeFromRight (8);
+        updateButton.setBounds (top.removeFromRight (130).reduced (0, 2));
+    }
     title.setBounds (top);
     area.removeFromTop (8);
 
@@ -261,6 +282,60 @@ void PromptSamplerEditor::updateKeyWarning()
                              juce::dontSendNotification);
     else if (statusLabel.getText().containsIgnoreCase ("Settings"))
         statusLabel.setText ("Ready.", juce::dontSendNotification);
+}
+
+void PromptSamplerEditor::showUpdateMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Version " + updateVersion + " is available (you have " + Updater::currentVersion() + ")");
+    menu.addItem (1, "Update when Studio One closes");
+    menu.addItem (2, "Close Studio One and update now");
+    menu.addSeparator();
+    menu.addItem (3, "What's new (opens GitHub)");
+
+    juce::Component::SafePointer<PromptSamplerEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&updateButton), [safe] (int choice)
+    {
+        if (safe == nullptr)
+            return;
+        if (choice == 1)
+            safe->startUpdate (false);
+        else if (choice == 3)
+            juce::URL ("https://github.com/landingbulding-git/vstegriprod/releases/tag/latest").launchInDefaultBrowser();
+        else if (choice == 2)
+        {
+            auto options = juce::MessageBoxOptions()
+                               .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                               .withTitle ("Close Studio One and update?")
+                               .withMessage ("PromptSampler will download the update, then close Studio One. "
+                                             "Studio One asks you to save any unsaved songs first.\n\n"
+                                             "Windows will ask for permission to install. Studio One reopens when the update is done.")
+                               .withButton ("Close and update")
+                               .withButton ("Cancel")
+                               .withAssociatedComponent (safe.getComponent());
+            juce::AlertWindow::showAsync (options, [safe] (int result)
+            {
+                if (safe != nullptr && result == 1)
+                    safe->startUpdate (true);
+            });
+        }
+    });
+}
+
+void PromptSamplerEditor::startUpdate (bool closeHostNow)
+{
+    updateButton.setEnabled (false);
+    updateButton.setButtonText ("Downloading...");
+    juce::Component::SafePointer<PromptSamplerEditor> safe (this);
+    proc.updater.installAsync (closeHostNow, [safe] (bool ok, juce::String message)
+    {
+        if (safe == nullptr)
+            return;
+        safe->updateButton.setEnabled (true);
+        safe->updateButton.setButtonText (ok ? "Update ready" : "Update to " + safe->updateVersion);
+        if (! safe->busy)
+            safe->statusLabel.setText (message, juce::dontSendNotification);
+    });
 }
 
 void PromptSamplerEditor::refreshFromProcessor()

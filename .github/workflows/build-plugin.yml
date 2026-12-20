@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S plugin -B plugin/build -A x64
+        run: cmake -S plugin -B plugin/build -A x64 "-DPS_VERSION=0.2.${{ github.run_number }}"
       - name: Build
         shell: pwsh
         run: |
@@ -44,6 +44,32 @@ jobs:
         with:
           name: PromptSampler-VST3
           path: plugin/build/PromptSampler_artefacts/Release/VST3/
+      - name: Sign update manifest
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) {
+            Write-Output "::warning title=No update signing key::The UPDATE_SIGNING_KEY secret is not set, so installed plugins will not be offered this update."
+            exit 0
+          }
+          $exe = "installer/Output/PromptSampler-Setup.exe"
+          $manifest = [ordered]@{
+            version = "0.2.${{ github.run_number }}"
+            url     = "https://github.com/${{ github.repository }}/releases/download/latest/PromptSampler-Setup.exe"
+            sha256  = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+            size    = (Get-Item $exe).Length
+          } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText("$PWD/installer/Output/latest.json", $manifest)
+          $keyFile = Join-Path $env:RUNNER_TEMP "update-key.pem"
+          [IO.File]::WriteAllText($keyFile, $env:UPDATE_SIGNING_KEY)
+          try {
+            openssl dgst -sha256 -sign $keyFile -out installer/Output/latest.json.sig installer/Output/latest.json
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item $keyFile -Force
+          }
       - name: Publish "latest" release
         if: github.ref == 'refs/heads/main'
         shell: pwsh
@@ -51,7 +77,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag 2>$null
-          gh release create latest installer/Output/PromptSampler-Setup.exe `
+          $files = @("installer/Output/PromptSampler-Setup.exe")
+          if (Test-Path installer/Output/latest.json.sig) {
+            $files += "installer/Output/latest.json", "installer/Output/latest.json.sig"
+          }
+          gh release create latest $files `
             --title "PromptSampler (latest build)" `
             --notes "Download PromptSampler-Setup.exe, run it, rescan plug-ins in Studio One, then click Settings in the plugin to paste your Claude and Stability AI keys. Windows may warn about an unknown publisher: click More info > Run anyway." `
             --target $env:GITHUB_SHA

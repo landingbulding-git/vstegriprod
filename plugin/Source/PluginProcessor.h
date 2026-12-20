@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Generator.h"
+#include "Updater.h"
 
 // An instrument plugin: generates samples with Claude + Stability AI, previews them,
 // and plays the selected sample from MIDI (root note C3 = MIDI 60).
@@ -49,6 +50,7 @@ public:
     double getHostBpm() const { return hostBpm.load(); }
 
     Generator generator;
+    Updater updater;
     juce::AudioFormatManager formatManager;
     juce::String lastPrompt;
 

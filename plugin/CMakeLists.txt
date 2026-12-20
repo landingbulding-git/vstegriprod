@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
-project(PromptSampler VERSION 0.1.0)
+set(PS_VERSION "0.0.0" CACHE STRING "Plugin version, set by CI (0.2.<run number>)")
+project(PromptSampler VERSION ${PS_VERSION})
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +14,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(PromptSampler
+    VERSION ${PS_VERSION}
     COMPANY_NAME "PromptSampler"
     PLUGIN_MANUFACTURER_CODE Prsm
     PLUGIN_CODE Psm1
@@ -33,12 +35,14 @@ target_sources(PromptSampler PRIVATE
     Source/CloudApi.cpp
     Source/AudioTools.cpp
     Source/KeyStore.cpp
-    Source/SettingsPanel.cpp)
+    Source/SettingsPanel.cpp
+    Source/Updater.cpp)
 
 target_compile_definitions(PromptSampler PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
-    JUCE_VST3_CAN_REPLACE_VST2=0)
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    PROMPTSAMPLER_VERSION="${PS_VERSION}")
 
 target_link_libraries(PromptSampler
     PRIVATE
