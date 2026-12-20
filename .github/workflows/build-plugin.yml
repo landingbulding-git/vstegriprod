@@ -22,7 +22,18 @@ jobs:
       - name: Configure
         run: cmake -S plugin -B plugin/build -A x64
       - name: Build
-        run: cmake --build plugin/build --config Release --parallel
+        shell: pwsh
+        run: |
+          cmake --build plugin/build --config Release --parallel 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            # Surface compiler errors as annotations so they are readable without opening the log.
+            $errors = Select-String -Path build.log -Pattern 'error [A-Z]+\d+|fatal error|error:' |
+                      Select-Object -ExpandProperty Line -Unique | Select-Object -First 25
+            $msg = ($errors | ForEach-Object { $_.Trim() -replace '%', '%25' }) -join '%0A'
+            Write-Output "::error title=Compile errors::$msg"
+            exit $code
+          }
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:

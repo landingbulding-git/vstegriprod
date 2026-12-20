@@ -60,7 +60,7 @@ void WaveformView::mouseDrag (const juce::MouseEvent& e)
     if (dragging || ! file.existsAsFile() || e.getDistanceFromDragStart() < 6)
         return;
     dragging = true;
-    juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+    juce::DragAndDropContainer::performExternalDragDropOfFiles (juce::StringArray (file.getFullPathName()), false, this);
 }
 
 void WaveformView::mouseUp (const juce::MouseEvent&)
